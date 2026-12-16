@@ -1,208 +1,198 @@
-# Requirements: Automated Documentation Synchronization
+# Requirements: Automated Documentation Sync
 
 ## Project objective
 
-Keep Python API documentation accurate and current by generating Markdown from
-source code and validating the committed documentation in continuous
-integration.
+Keep Markdown API documentation accurate and up to date with Python source
+code by extracting public API details, generating documentation locally, and
+validating committed documentation in continuous integration.
 
 ## User story
 
 As a software developer, I want API documentation to stay synchronized with
-Python source code, so that developers can always access accurate and up-to-date
+Python source code, so that developers can access accurate and current
 documentation.
 
 ## Scope and decisions
 
-- Support Python only for the first version. Scan Python files throughout the
-  repository, excluding tests, virtual environments, caches, and build output.
-- Document public module-level functions and public methods on public classes.
-  Exclude private (leading underscore) and nested definitions.
-- Generate Markdown.
-- Changes to extracted API metadata make the generated documentation stale.
-  Body-only source changes that do not alter extracted metadata do not, by
-  themselves, make the documentation stale.
-- Developers generate documentation locally in `docs/API.md` and commit the
-  generated file.
-- CI validates that committed documentation is current; it does not generate,
-  commit, or push documentation changes. A stale-documentation check fails with
-  a clear error message.
-- Run the workflow for pushes and pull requests on all branches.
-- Support Python 3.11 or newer.
-
-## Ambiguities and resolutions
-
-- **Meaning of source changes:** Resolved as changes to extracted API metadata.
-  Body-only changes do not make the generated documentation stale.
-- **Documented API boundary:** Resolved as public module-level functions and
-  public methods on public classes; private and nested definitions are
-  excluded.
-- **Completeness:** Public functions and public class methods need complete
-  docstrings, as well as parameter and return type annotations. A complete
-  docstring has a summary, documentation for every parameter, and documentation
-  for the return value. Private definitions may be excluded.
-- **Docstring format:** No specific docstring convention is required. The exact
-  method for automatically identifying parameter and return descriptions
-  without requiring a convention remains an implementation detail to resolve
-  before implementation.
-- **CI behavior:** Resolved as validation-only. Developers regenerate and
-  commit documentation; CI does not modify the repository.
-- **Workflow triggers:** Resolved as pushes and pull requests on all branches.
-- **Output and runtime:** Resolved as `docs/API.md` and Python 3.11 or newer.
-- **Unspecified quality targets:** The story defines no performance, repository
-  size, or availability targets; no numeric targets are added here.
+- Python is the only supported source language for the first version.
+- Generated API documentation uses Markdown.
+- Developers can generate documentation locally.
+- CI validates whether committed documentation matches freshly generated
+  documentation; CI does not automatically commit or modify generated files.
+- The CI pipeline fails with a clear error message when documentation is
+  outdated or validation fails.
+- Public functions must have complete docstrings. Private functions may be
+  excluded from generated documentation and completeness validation.
 
 ## Functional requirements
 
-### FR-1: Discover Python source
+### FR-1: Detect Python source files
 
-The system shall find in-scope Python source files in the repository while
-excluding test, virtual-environment, cache, and build-output directories.
+The system shall identify the in-scope Python source files to process, while
+excluding configured or standard non-source directories such as virtual
+environments.
 
 ### FR-2: Extract API information
 
-For each in-scope public module-level function and public method on a public
-class, the system shall extract:
+For each in-scope public function, the system shall extract its name,
+parameters, return type annotation when present, and docstring.
 
-- The function or method name.
-- Parameter names and available type annotations.
-- The return type annotation, when present.
-- The function or method docstring, when present.
+### FR-3: Validate public function docstrings
 
-Private (leading underscore) and nested function definitions are outside the
-documented API. Python is the only supported source language for the first
-version.
+The system shall report public functions that do not have a complete
+docstring. Private functions may be excluded from this validation.
 
-### FR-3: Generate Markdown
+### FR-4: Generate Markdown documentation
 
-Developers shall be able to generate `docs/API.md` locally from the extracted
-API information. Generation shall produce repeatable output for unchanged
-source.
+The system shall generate Markdown API documentation from extracted Python
+source information using stable ordering and formatting.
 
-### FR-4: Detect stale documentation
+### FR-5: Detect outdated documentation
 
-The system shall compare the checked-in Markdown with the expected generated
-content. It shall identify missing or outdated documentation and return a
-nonzero exit status when a difference is found.
+The system shall compare freshly generated documentation with the committed
+documentation and identify differences.
 
-Only changes that affect the extracted API information are required to make the
-generated Markdown differ. A change to a function body alone is not required to
-make the documentation stale.
+### FR-6: Validate documentation completeness
 
-### FR-5: Validate completeness
+The system shall validate that required public API information is present in
+the generated documentation and report missing information.
 
-An in-scope public function or method is complete when it has:
+### FR-7: Support local generation
 
-- A docstring with a summary, documentation for every parameter, and
-  documentation for the return value.
-- A type annotation for each parameter except `self` and `cls`.
-- A return type annotation.
+Developers shall be able to run the documentation generator locally to create
+or update the Markdown API documentation.
 
-The system shall report each completeness failure and return a nonzero exit
-status. Private functions may be excluded. No particular docstring format is
-required; the automated completeness check shall not require a Google, NumPy,
-or other named docstring convention.
+### FR-8: Validate in continuous integration
 
-### FR-6: Run automatically in GitHub Actions
+GitHub Actions shall run tests and documentation validation automatically.
+Validation shall compare generated output against committed documentation
+without changing or committing repository files.
 
-On each push and pull request, the workflow shall run the automated tests and
-documentation validation. Any failed validation shall fail the workflow job.
-The workflow shall fail with a clear error when committed documentation is
-outdated. It shall not generate, commit, or push documentation changes.
+### FR-9: Report failures clearly
 
-### FR-7: Provide automated tests
-
-The project shall include pytest unit and integration tests covering API
-extraction, Markdown generation, completeness validation, stale-document
-detection, and validation failures.
-
-### FR-8: Report failures clearly
-
-For syntax or source-reading errors, the system shall identify the affected
-file and the location when available. For completeness errors, it shall identify
-the affected function or method and missing information. For stale
-documentation, it shall identify the generated file, fail validation, and give
-the local regeneration command.
+When parsing, completeness, or freshness validation fails, the system shall
+return a failing result and explain the affected file or API element and the
+reason for failure.
 
 ## Non-functional requirements
 
-### NFR-1: Determinism
+### NFR-1: Deterministic output
 
-Generating documentation twice from unchanged source shall produce byte-for-byte
-identical Markdown.
+Given unchanged source files and configuration, repeated documentation
+generation shall produce identical Markdown output.
 
-### NFR-2: Language and compatibility
+### NFR-2: Bounded source scanning
 
-The first version shall process Python only. The tool shall run on Python 3.11
-or newer, including the GitHub Actions environment, and generate Markdown.
+Source scanning shall avoid virtual environments and other configured
+non-source directories.
 
-### NFR-3: Portability
+### NFR-3: Maintainability
 
-File discovery, generation, and validation shall work on supported developer
-platforms and the GitHub Actions runner.
+The implementation shall use Python and the standard library where practical,
+and keep source scanning, extraction, generation, and validation separately
+testable.
 
-### NFR-4: Maintainability
+### NFR-4: Cross-platform behavior
 
-The implementation shall use the repository's Python, pytest, GitHub Actions,
-Markdown, and Ruff conventions. Avoid adding dependencies unless a requirement
-or demonstrated need justifies them.
+The tool shall use cross-platform path and file handling so it can be run
+locally and in GitHub Actions on supported runners.
 
-### NFR-5: Actionable failure behavior
+### NFR-5: Safe CI behavior
 
-Validation failures shall be visible in command output and shall not be reported
-as successful runs.
-
-Performance targets, availability targets, and limits on repository size are not
-specified by the user story.
+The CI workflow shall validate documentation without requiring write
+permissions to update or commit generated documentation.
 
 ## Measurable acceptance criteria
 
-1. **Source discovery:** A Python file in the agreed scope is considered by
-   validation; Python files under excluded test, virtual-environment, cache, or
-   build-output directories are not considered.
-2. **Extraction:** For each in-scope public function or method, generated
-   Markdown contains its name, parameter names and available annotations, return
-   annotation when present, and docstring when present.
-3. **Generation:** Running the generator twice without source changes produces
-   byte-identical `docs/API.md`.
-4. **Drift detection:** Changing an in-scope function or method name,
-   parameter, annotation, or docstring makes the documentation check fail with a
-   nonzero exit status until the generated Markdown is updated.
-5. **Body-only changes:** Changing only a function body while leaving the
-   extracted API metadata unchanged does not, by itself, cause documentation
-   drift.
-6. **Completeness:** A public function or method whose docstring lacks a
-   summary, documentation for any parameter, or documentation for its return
-   value causes validation to fail. Missing parameter annotations for `self`
-   and `cls` do not cause failure; other missing parameter or return
-   annotations cause validation to fail.
-7. **Failure reporting:** Parse errors include the source file and line when
-   available; completeness errors identify the function or method and missing
-   docstring or annotation information; stale-documentation errors identify
-   `docs/API.md`, fail CI with a nonzero status, and provide the local
-   regeneration command.
-8. **Automation:** GitHub Actions runs tests and documentation validation on
-   pushes and pull requests for all branches, and a failure in either check
-   fails the job.
-9. **Tests:** Pytest includes unit and integration coverage for extraction,
-   generation, completeness, stale-document detection, and error reporting.
+### AC-1: Detect Python source
+
+Given an in-scope `.py` file, the scanner includes it in documentation
+processing. Python files in excluded directories, including virtual
+environments, are not processed.
+
+### AC-2: Extract function details
+
+Given a public Python function with a name, parameters, return annotation,
+and docstring, extraction returns those details accurately. If a return
+annotation is absent, the tool reports it as absent rather than inferring a
+type.
+
+### AC-3: Exclude private functions
+
+Given a private function, the generator and public-docstring completeness
+validator exclude it from the public API documentation requirements.
+
+### AC-4: Validate public docstrings
+
+Given a public function with a missing or incomplete docstring, validation
+fails and identifies the function and missing documentation. Given public
+functions with complete docstrings, this validation passes.
+
+### AC-5: Generate Markdown API documentation
+
+Given valid in-scope Python source, the generator produces Markdown containing
+the public function names, parameters, available return annotations, and
+docstrings.
+
+### AC-6: Produce deterministic output
+
+Generating documentation twice from unchanged source and configuration
+produces byte-for-byte identical Markdown.
+
+### AC-7: Detect stale documentation
+
+Given committed documentation that differs from freshly generated output,
+validation fails and identifies that the documentation is outdated. Given
+matching output, validation passes.
+
+### AC-8: Run locally without modifying unrelated files
+
+Running the local generation command creates or updates the generated
+Markdown documentation and does not modify source files.
+
+### AC-9: Validate in GitHub Actions without committing
+
+The GitHub Actions workflow runs tests and documentation validation. It does
+not modify or commit generated documentation. The workflow fails when tests
+fail or documentation validation fails.
+
+### AC-10: Report syntax and validation errors
+
+Given a Python syntax or parsing error, or a documentation completeness or
+freshness failure, the command exits unsuccessfully and reports the relevant
+file or API element and an actionable reason.
+
+### AC-11: Test coverage
+
+Automated unit tests cover source extraction, Markdown generation, and
+documentation validation. An integration test covers the end-to-end
+generation and freshness-check flow.
 
 ## Assumptions and dependencies
 
-- The repository checkout contains all Python source to be scanned.
-- Automated validation can identify docstring summaries, parameter
-  documentation, and return documentation without requiring a named docstring
-  format. The exact recognition rules must be verified before implementation.
-- API documentation is generated from source metadata and compared with the
-  checked-in Markdown; the system does not infer behavioral changes from
-  function bodies.
-- Python 3.11 or newer is available in local and CI environments.
-- Pytest and Ruff are available for the project's validation workflow.
-- GitHub Actions is enabled for the repository.
+- The project repository and its Python source code are available to the tool
+  at runtime.
+- The generated Markdown documentation is committed to the repository.
+- The tool can distinguish public functions from private functions using
+  Python naming conventions.
+- Return types are taken from source annotations; the tool does not infer
+  missing types.
+- GitHub Actions is available to run the automated validation workflow.
+- pytest is used for automated unit and integration tests.
 
-## Out of scope
+## Scope and exclusions
 
-- Supporting languages other than Python in the first version.
-- Automatically committing or pushing generated documentation from CI.
-- Documenting private or nested functions.
-- Determining whether a function's behavior changed based only on its body.
+- Python source code only for the first version.
+- Markdown API documentation only.
+- Local generation and CI validation are in scope; automatic CI commits are
+  excluded.
+- Private functions are not required to have public API documentation.
+- Runtime type inference, non-Python languages, other output formats, and
+  automatic documentation commits are out of scope.
+
+## Open questions
+
+- The precise docstring format and the definition of a “complete” docstring
+  need to follow the project’s agreed convention.
+- The exact documentation output path and source-directory exclusions must be
+  set by project configuration or established repository conventions.
