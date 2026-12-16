@@ -8,18 +8,17 @@ and produces deterministic Markdown. The same pipeline supports:
 
 - **Generate mode:** Developers create or update `docs/API.md` locally.
 - **Check mode:** Developers or GitHub Actions compare the checked-in
-  `docs/API.md` with the expected generated content. Check mode is read-only.
+  `docs/API.md` with expected generated content rendered to a managed temporary
+  location. Check mode is read-only with respect to the repository.
 
 There is no service, database, network API, or automatic commit step. Logical
 responsibilities remain separated, but for capstone simplicity can be
 implemented in the existing `docsync.py` CLI module. Tests reside in `tests/`
 and the CI workflow in `.github/workflows/`.
 
-The architecture follows [requirements.md](./requirements.md). One requirement
-remains an implementation gate: the requirements ask for complete docstrings
-without prescribing a docstring format, but the exact rules for automatically
-recognizing parameter and return descriptions are not yet defined. Agree on
-examples and validation rules before implementing that part of the validator.
+The architecture follows [requirements.md](./requirements.md). Docstring
+completeness uses the minimal project-defined structure in FR-5; no named
+third-party convention is required.
 
 ## 2–3. Key components and responsibilities
 
@@ -28,14 +27,41 @@ examples and validation rules before implementing that part of the validator.
 | Source Code Scanner | Find repository Python files in stable order; exclude tests, virtual environments, caches, and build output. |
 | AST Parser | Parse source with Python's `ast` module; identify public module-level functions and public methods on public classes; extract names, parameters and annotations, return annotations, docstrings, and source locations. Never execute source code. |
 | Documentation Generator | Accept extracted API records and render deterministic Markdown. Local generate mode writes `docs/API.md`; check mode writes to a managed temporary location. It does not modify source code. |
-| Documentation Validator | Check docstring completeness and required annotations; in check mode, compare temporary generated Markdown with the committed file. Report issues and return nonzero on failures. The docstring-content matching rule remains to be finalized. |
-| GitHub Actions | Run Ruff, pytest, and documentation check mode on pushes and pull requests. CI is read-only and never commits or pushes generated docs. |
+| Documentation Validator | Check the project-defined docstring structure and required annotations; in check mode, compare temporary generated Markdown with the committed file. Report issues and return nonzero on failures. |
+| GitHub Actions | Run Ruff, pytest, and documentation check mode on pushes and pull requests. CI may render to a managed temporary location but does not modify the repository, commit, or push generated docs. |
 | pytest | Test source discovery, AST extraction, generation, completeness checks, stale-doc detection, error reporting, and command behavior. |
 
 These are logical components, not a requirement to create a module per
 component. Keep the capstone implementation simple: the scanner, parser,
 generator, and validator can remain focused responsibilities in `docsync.py`,
 with tests in `tests/` and workflow configuration in `.github/workflows/`.
+
+### Project docstring contract
+
+The validator follows the objective structure defined in FR-5:
+
+- The first non-empty paragraph is the summary.
+- When parameters exist, `Parameters:` is followed by one `name: description`
+  line for each declared parameter. Entries include `self` and `cls`; varargs
+  use their Python identifier without the `*` prefix.
+- `Returns:` is followed by a non-empty description. A `None` return uses the
+  exact description `No value is returned.`
+- Headings are case-sensitive, and `Parameters:` precedes `Returns:`.
+
+For example:
+
+```python
+def total(amount: float, count: int) -> float:
+    """Calculate the total amount.
+
+    Parameters:
+        amount: Amount for one unit.
+        count: Number of units.
+
+    Returns:
+        The combined amount.
+    """
+```
 
 ## Acceptance-criteria traceability
 
@@ -46,7 +72,7 @@ with tests in `tests/` and workflow configuration in `.github/workflows/`.
 | AC-3: Generate deterministic Markdown | Documentation Generator | Renderer tests check required fields and byte-identical output for unchanged input. |
 | AC-4: Detect missing or outdated docs | Documentation Validator and Documentation Generator | Check mode generates into a temporary location and compares against committed `docs/API.md`. |
 | AC-5: Body-only changes do not create API-doc drift | AST Parser and Documentation Validator | Generated records include API metadata, not function bodies; integration tests verify unchanged metadata remains current. |
-| AC-6: Validate docstring and annotation completeness | Documentation Validator | Unit tests cover missing summary, parameter/return descriptions, and annotations. **Open:** the format-neutral rule for recognizing descriptions must be agreed before implementation. |
+| AC-6: Validate docstring and annotation completeness | Documentation Validator | Unit tests cover the summary paragraph, named parameter entries, return description, and annotations using the project-defined structure in FR-5. |
 | AC-7: Report validation failures clearly | Documentation Validator and error-handling process | Tests assert diagnostics, file/function context, remediation guidance, and nonzero exit status. |
 | AC-8: Run automatically in GitHub Actions | GitHub Actions workflow | Workflow runs Ruff, pytest, and check mode on pushes and pull requests; failed checks fail the job. |
 | AC-9: Include unit and integration tests | pytest | Unit and temporary-repository integration tests cover extraction, generation, completeness, drift, and failures. |
@@ -107,7 +133,8 @@ it does not infer behavioral changes from function bodies.
 - **Filesystem failure:** Report the path and underlying operation failure;
   return nonzero without presenting it as a successful run.
 - **Check mode:** Never modify the repository. Write generated output only to a
-  managed temporary location and clean it up on success or failure.
+  managed temporary location and clean it up on success or failure. This is
+  repository-read-only, not filesystem-read-only behavior.
 - **Generate mode:** Write only the configured documentation file; do not
   modify source files or commit changes.
 
@@ -123,9 +150,9 @@ exception handling and success-shaped fallbacks.
 - Keep the local generation path fixed at `docs/API.md`; do not accept
   arbitrary output paths or commands from source content. Check-mode temporary
   output must use a system-managed temporary directory and be cleaned up.
-- Treat docstrings as untrusted text when rendering Markdown. Escape or safely
-  represent content that could break generated structure; do not interpret
-  embedded HTML or execute embedded content.
+- Treat docstrings as untrusted text when rendering Markdown. Preserve the
+  project's `Parameters:` and `Returns:` structure and safely represent content
+  that could break generated Markdown; do not execute or trust embedded HTML.
 - Check mode is read-only. CI needs no write token, secrets, or external
   service access.
 - Give the workflow least privilege (`contents: read`) and use stable,
@@ -158,8 +185,8 @@ and include the updated file in the change.
   docstrings, and syntax errors.
 - **Completeness unit tests:** Cover complete records and missing docstrings,
   parameter documentation, return documentation, parameter annotations, and
-  return annotations. Finalize fixtures once the format-neutral docstring
-  matching rule is agreed.
+  return annotations. Use fixtures that exercise the project-defined summary,
+  parameter-entry, and return-description structure.
 - **Renderer unit tests:** Assert expected Markdown fields, stable ordering, and
   byte-identical output for unchanged records.
 - **Check-mode integration tests:** Use a temporary repository to test matching
