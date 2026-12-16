@@ -20,11 +20,10 @@ require a separate module or package for every component. A small CLI can
 orchestrate source discovery, AST extraction, validation, rendering, and
 comparison.
 
-The generated-file path, source exclusions, and precise definition of a
-complete docstring remain open in [requirements.md](./requirements.md). The
-implementation should use established repository conventions or resolve those
-decisions before implementation rather than hard-coding an undocumented
-contract.
+The generated-file path and source exclusions remain open in
+[requirements.md](./requirements.md). The implementation should use
+established repository conventions or resolve those decisions before
+implementation rather than hard-coding undocumented paths or scan rules.
 
 ## 2–3. Key components and responsibilities
 
@@ -42,6 +41,23 @@ contract.
 These are logical boundaries. Keep the capstone implementation simple and
 avoid introducing a service, database, runtime framework, or unnecessary
 dependencies.
+
+### Project docstring contract
+
+The Completeness Validator applies the contract defined in FR-3:
+
+- The first non-empty paragraph is the summary and must contain text.
+- If parameters exist, the case-sensitive `Parameters:` heading is followed
+  by one non-empty `name: description` entry per declared parameter in
+  signature order. Include `self` and `cls`. For `*args` and `**kwargs`, use
+  the parameter name without the prefix.
+- The case-sensitive `Returns:` heading is followed by a non-empty
+  description. For a function annotated as returning `None`, the description
+  is exactly `No value is returned.`
+- When both headings are present, `Parameters:` precedes `Returns:`.
+
+The validator reports which contract element is missing. Return annotations
+are extracted when present; missing annotations are not inferred.
 
 ## 4. Technology choices and justification
 
@@ -74,8 +90,8 @@ Markdown.
 4. The AST extractor parses each file and builds API records for public
    functions. It records return annotations when present and does not infer
    missing types.
-5. The completeness validator checks each public function's docstring using
-   the agreed project convention.
+5. The completeness validator checks each public function's docstring against
+   the FR-3 project contract and reports missing elements.
 6. If parsing and validation succeed, the renderer produces deterministic
    Markdown and writes it to the configured documentation destination.
 7. The developer reviews and commits the source and generated documentation.
@@ -98,8 +114,7 @@ Markdown.
   when available. Stop validation with a nonzero exit status rather than
   silently skipping the file.
 - **Incomplete docstrings or API information:** Identify the public function
-  and the missing requirement. The specific completeness rules must follow the
-  convention agreed in requirements.
+  and the missing FR-3 contract element.
 - **Missing or stale documentation:** Identify the documentation destination,
   explain that it is absent or outdated, and provide the local regeneration
   command.
@@ -153,8 +168,10 @@ locally and committing the update.
   return annotations, docstrings, and source locations are extracted
   accurately; verify missing annotations are represented as absent.
 - **Completeness unit tests:** Verify missing or incomplete public docstrings
-  fail with actionable details and private functions are excluded. Test
-  complete examples against the agreed docstring convention.
+  fail with actionable details and private functions are excluded. Cover an
+  empty summary, missing parameter entries, empty parameter descriptions,
+  missing or empty return descriptions, parameter ordering, `self`/`cls`,
+  varargs, and the exact `None` return description.
 - **Renderer unit tests:** Verify required extracted details appear in
   Markdown and unchanged input produces byte-identical output.
 - **Freshness-check unit tests:** Verify matching documentation passes while
@@ -172,7 +189,7 @@ locally and committing the update.
 | AC-1: Detect in-scope Python source and exclude virtual environments | Source Scanner | Scanner tests include source files and exclude configured non-source directories. |
 | AC-2: Extract function details and preserve absent return annotations | AST Extractor | Unit tests assert names, parameters, annotations, and docstrings, including an unannotated return. |
 | AC-3: Exclude private functions from public documentation requirements | Source Scanner and Completeness Validator | Tests verify private functions do not fail public completeness validation. |
-| AC-4: Validate complete public docstrings | Completeness Validator | Tests cover incomplete and complete docstrings using the agreed convention. |
+| AC-4: Validate complete public docstrings | Completeness Validator | Tests cover each FR-3 contract element, including required parameter entries, heading order, return descriptions, and private-function exclusion. |
 | AC-5: Generate Markdown with extracted API details | Markdown Renderer | Renderer tests verify names, parameters, available return annotations, and docstrings. |
 | AC-6: Produce deterministic output | Scanner and Markdown Renderer | Repeated generation over unchanged inputs is byte-for-byte identical. |
 | AC-7: Detect outdated documentation | Freshness Checker | Matching output passes; stale output fails and identifies drift. |

@@ -1,31 +1,32 @@
-# Independent Design Review
+# Independent Design Review: Automated Documentation Sync
 
 ## Review scope
 
 This review evaluates [requirements.md](./requirements.md) and
-[architecture.md](./architecture.md) only. It does not assess source-code
-correctness or implementation conformance.
+[architecture.md](./architecture.md) against the requested areas: requirement
+coverage, complexity, security, performance, scalability, error handling,
+testability, maintainability, GitHub Actions reliability, and documentation
+accuracy. It does not assess or change implementation code.
 
 ## Executive summary
 
-The proposed architecture is appropriately small for a capstone: it uses a
-scanner, AST parser, generator, validator, GitHub Actions, and pytest without
-adding a service or database. The data flow and acceptance-criteria traceability
-are generally clear.
+The proposed architecture is simple and suitable for a capstone. Its scanner,
+AST extractor, Markdown renderer, validator, CLI, pytest suite, and GitHub
+Actions flow cover the stated requirements and acceptance criteria. The
+temporary-output check correctly avoids CI writes and automatic commits.
 
-There are no Critical findings. The two High findings are resolved in the
-approved design updates: a testable project-defined docstring structure is
-specified, and CI's temporary rendering is distinguished from changes to the
-repository. The remaining findings are improvements to scope definition,
-output safety, and operational reliability.
+No Critical findings were identified. The High finding about docstring
+completeness is resolved by an approved, testable project contract now recorded
+in requirements and architecture. The output path, scanner scope, and exact
+public API boundary remain to be resolved before implementation. Other
+recommendations concern safe output handling and CI/platform reliability.
 
 ### Priority definitions
 
-- **P1:** Resolve before implementation because behavior or acceptance is
+- **P1:** Resolve before implementation because scope or acceptance is
   ambiguous.
-- **P2:** Resolve before the first release or before enabling the affected
-  workflow behavior.
-- **P3:** Improvement or risk to revisit as repository needs grow.
+- **P2:** Resolve before release or before relying on the affected behavior.
+- **P3:** Improvement to consider if repository needs or scale justify it.
 
 ## Findings
 
@@ -33,174 +34,182 @@ output safety, and operational reliability.
 
 - **Classification:** High
 - **Priority:** P1
-- **Status:** Resolved by the approved requirements and architecture updates.
-- **Description:** At review time, the requirements specified docstring
-  coverage but left the machine-checkable recognition rule open.
-- **Impact:** Without a defined rule, completeness checks and AC-6 tests could
-  not produce consistent results.
-- **Resolution:** The approved design now requires a first non-empty summary
-  paragraph, exactly one single-line `name: description` entry for each
-  declared parameter when parameters exist, and a non-empty `Returns:`
-  description. Headings are case-sensitive; parameter entries include
-  `self`/`cls`, and `None` returns use `No value is returned.` No named
-  third-party convention is required.
+- **Status:** Resolved with user approval.
+- **Description:** FR-3 and AC-4 originally required complete docstrings for
+  public functions without defining the required contents and format.
+- **Impact:** The validator and tests cannot consistently distinguish a
+  complete docstring from an incomplete one. Different local and CI behavior
+  could result from competing interpretations.
+- **Recommended correction:** Agree the required docstring fields and how
+  parameter and return descriptions are represented. Update requirements and
+  architecture before implementing completeness validation.
+- **Resolution:** FR-3 and AC-4 now define a project contract: a non-empty
+  first paragraph summary; one non-empty `name: description` entry for every
+  declared parameter, in signature order, when parameters exist; a non-empty
+  `Returns:` description; case-sensitive headings with `Parameters:` before
+  `Returns:`; and the exact `No value is returned.` description for an
+  annotated `None` return. The architecture defines validator responsibility
+  and focused test coverage for this contract.
 
-### DR-02 — CI generation behavior is ambiguous across the documents
+### DR-02 — Source scope and documentation destination are underspecified
 
-- **Classification:** High
+- **Classification:** Medium
 - **Priority:** P1
-- **Status:** Resolved by the approved requirements and architecture updates.
-- **Description:** At review time, FR-6 could be read as prohibiting the
-  temporary Markdown rendering required by check mode.
-- **Impact:** This could lead to different interpretations of CI behavior.
-- **Resolution:** CI may render expected Markdown in a managed temporary
-  location for comparison, but must not modify the working tree, commit, or
-  push generated documentation. The documents now distinguish repository
-  read-only behavior from temporary filesystem writes.
+- **Description:** The requirements leave the generated Markdown path and
+  source-directory exclusions to configuration or repository convention.
+  “In-scope” source is not otherwise defined. The architecture also does not
+  define how the scanner handles symlinks.
+- **Impact:** Local generation and CI could select different source files or
+  compare different output paths. Broad scanning may include tests, generated
+  files, or dependencies; following a symlink could read files outside the
+  repository.
+- **Recommended correction:** Specify the source root, generated file path,
+  exclusion defaults, and symlink policy. Use the same settings in local and
+  CI modes, and ensure resolved source paths remain within the repository.
 
-### DR-03 — Public-constructor coverage is unclear
+### DR-03 — Public API boundaries are ambiguous
+
+- **Classification:** Medium
+- **Priority:** P1
+- **Description:** The requirements distinguish public and private functions
+  by Python naming conventions, but do not say whether class methods, nested
+  functions, asynchronous functions, or special methods are part of the API.
+- **Impact:** The extractor may omit functions developers expect to see or
+  document implementation details unintentionally. Acceptance tests would
+  have no agreed expected result for these cases.
+- **Recommended correction:** Define the supported definition types and
+  visibility rule. Include representative examples in requirements and
+  extraction tests.
+
+### DR-04 — Failure-safe local generation is not specified
 
 - **Classification:** Medium
 - **Priority:** P2
-- **Description:** The scope excludes definitions whose names start with an
-  underscore, while the architecture includes public methods on public
-  classes. Python constructors such as `__init__` start with underscores but
-  define a public way to create an object.
-- **Impact:** A class's initialization parameters and documentation may be
-  omitted even when they are part of the API developers need to use.
-- **Recommended correction:** Decide whether public constructors are in scope.
-  If they are, explicitly include constructor signatures/docstrings as a
-  special case while continuing to exclude private methods. Add extraction
-  tests for the chosen behavior.
+- **Description:** The architecture writes generated output to the configured
+  destination after validation, but does not state whether an existing
+  document is preserved if the write is interrupted or fails.
+- **Impact:** A failed generation could leave partial or truncated Markdown
+  in the working tree.
+- **Recommended correction:** Render and validate before replacing the
+  destination. Write to a temporary file in the destination directory and
+  atomically replace the old file only after the complete write succeeds.
+  Test that failure preserves the previous document.
 
-### DR-04 — Local generation failure atomicity is unspecified
-
-- **Classification:** Medium
-- **Priority:** P2
-- **Description:** The architecture says generation occurs when validation
-  permits it, but neither document states whether an existing `docs/API.md`
-  must remain unchanged after a validation or write failure.
-- **Impact:** A failed or interrupted local generation could leave partial
-  output or replace a previously valid document, making recovery unclear.
-- **Recommended correction:** Specify that generation validates before
-  replacing the checked-in output, writes to a temporary file in the
-  destination directory, and atomically replaces `docs/API.md` only after a
-  successful complete write. Preserve the prior file on failure and test this
-  behavior.
-
-### DR-05 — Markdown handling of untrusted docstrings needs a concrete rule
+### DR-05 — Markdown rendering rules for source docstrings are vague
 
 - **Classification:** Medium
 - **Priority:** P2
-- **Description:** The architecture correctly treats docstrings as untrusted,
-  but “escape or safely represent” does not define how headings, code fences,
-  tables, raw HTML, or links are rendered.
-- **Impact:** A docstring can break the generated Markdown structure or render
-  unintended markup in repository viewers. Output may also become malformed
-  for ordinary docstrings containing Markdown delimiters.
-- **Recommended correction:** Define a deterministic rendering/escaping policy
-  for docstrings and test adversarial and delimiter-heavy examples. Keep the
-  renderer from interpreting embedded content as executable or trusted markup.
+- **Description:** The architecture treats docstrings as untrusted Markdown
+  content, but does not define handling for raw HTML, headings, code fences,
+  or other structural Markdown.
+- **Impact:** Docstrings may alter the surrounding generated document or
+  render unexpectedly in repository viewers. The current statement that
+  embedded HTML is not executed does not itself specify its rendered output.
+- **Recommended correction:** Define a deterministic rendering or escaping
+  policy for docstring content and test delimiter-heavy and raw-HTML examples.
+  Keep the solution within the existing dependency constraints where possible.
 
-### DR-06 — Source-root and symlink boundaries are underspecified
-
-- **Classification:** Medium
-- **Priority:** P2
-- **Description:** Source discovery is described as repository-rooted with
-  directory exclusions, but the documents do not define exact exclusion
-  patterns or how symlinked Python files are handled.
-- **Impact:** Discovery can include unintended generated/dependency files or,
-  depending on traversal and path handling, read a symlink target outside the
-  checkout. This affects repeatability and CI trust boundaries.
-- **Recommended correction:** Specify the excluded directory names/patterns
-  and whether symlinks are skipped. If symlinks are supported, resolve each
-  source path and verify it remains within the repository root. Add tests for
-  excluded paths and symlink behavior where the platform supports it.
-
-### DR-07 — CI dependency and action versions are not reproducible
-
-- **Classification:** Medium
-- **Priority:** P2
-- **Description:** The architecture calls for stable, repository-approved
-  action versions, but does not state an immutable pinning policy or how pytest
-  and Ruff versions are controlled.
-- **Impact:** Floating action tags or package versions can change CI behavior
-  without a repository change and expand supply-chain exposure.
-- **Recommended correction:** Pin GitHub Actions to reviewed commit SHAs (or
-  document an approved update policy) and constrain pytest/Ruff versions in a
-  small development requirements/constraints file. Update pins deliberately
-  and keep CI permissions read-only.
-
-### DR-08 — Performance and growth expectations are intentionally unbounded
+### DR-06 — CI tool and action version policy is not stated
 
 - **Classification:** Low
 - **Priority:** P3
-- **Description:** Each validation scans all in-scope Python files and renders
-  the complete API document. The requirements explicitly set no performance or
-  repository-size target.
-- **Impact:** This is simple and reliable for a capstone, but runtime will grow
-  with repository size and the workflow runs on every push and pull request.
-- **Recommended correction:** Keep the full scan for the initial version.
-  Measure a representative repository before adding complexity; define a
-  runtime budget or incremental scanning only if observed CI time becomes a
-  problem.
+- **Description:** GitHub Actions, pytest, and Ruff are included, but the
+  architecture does not specify how action or tool versions are pinned or
+  updated.
+- **Impact:** Floating versions can change CI behavior without a corresponding
+  repository change and make failures harder to reproduce.
+- **Recommended correction:** Follow an explicit repository policy for action
+  pinning and test/lint dependency versions. Update versions deliberately and
+  retain read-only workflow permissions.
 
-### DR-09 — Supported developer platforms are not enumerated
+### DR-07 — Cross-platform verification is not explicit
 
 - **Classification:** Low
 - **Priority:** P3
-- **Description:** NFR-3 requires support on “supported developer platforms,”
-  but does not name them. The workflow description identifies Python 3.11 but
-  not a runner matrix.
-- **Impact:** Portability is asserted without a clear compatibility target.
-  Platform-specific path or temporary-file behavior could go untested.
-- **Recommended correction:** Explicitly state the supported local platforms.
-  If Windows is supported, include a Windows validation job or define a focused
-  local test expectation in addition to the Ubuntu workflow.
+- **Description:** NFR-4 requires cross-platform behavior, and the architecture
+  uses `pathlib` and temporary files, but the test strategy does not identify
+  which platforms must be exercised in CI.
+- **Impact:** Path and temporary-file behavior could work on the CI runner but
+  fail for developers on another supported platform.
+- **Recommended correction:** Name the supported local/CI platforms and run
+  at least the relevant unit and integration tests on each, or document why
+  one platform is the only supported environment.
+
+### DR-08 — Performance and growth limits are not defined
+
+- **Classification:** Low
+- **Priority:** P3
+- **Description:** The architecture scans and renders all in-scope files for
+  each check. The requirements set no repository-size or runtime target.
+- **Impact:** Runtime will grow with the number and size of Python files, but
+  there is no measurable threshold for deciding when this becomes a problem.
+- **Recommended correction:** Keep the full scan for the capstone. Measure a
+  representative run before considering incremental scanning or caching; add
+  a target only if actual repository needs require one.
 
 ## Review by requested area
 
 | Area | Assessment |
 | --- | --- |
-| Missing requirements | Constructor coverage, exact source exclusions, and local-generation failure atomicity need clarification (DR-03, DR-04, DR-06). |
-| Architecture complexity | Appropriate for the capstone. Logical responsibilities can remain in one small CLI module; no service or database is justified. |
-| Security risks | AST parsing avoids source execution and CI is read-only. Markdown rendering, symlink boundaries, and dependency pinning need stronger definitions (DR-05, DR-06, DR-07). |
-| Performance issues | Full scan and render are reasonable for the current scope; no target or benchmark is defined (DR-08). |
-| Scalability concerns | Same full-scan trade-off as performance; defer incremental processing until measurements justify it (DR-08). |
-| Error handling | Nonzero exits and actionable diagnostics are specified. Preserve existing generated docs on failed generation (DR-04). |
-| Testability | Strong unit/integration strategy and traceability. Add fixtures for the approved docstring contract and resolve constructor scope before finalizing extraction tests (DR-03). |
-| Maintainability | Simple component boundaries and standard-library choices are suitable. Avoid splitting modules until actual growth warrants it. |
-| GitHub Actions reliability | Push/PR triggers, test/lint/check sequence, temporary output, and least privilege are specified. Tool pinning remains a recommendation (DR-07). |
-| Documentation accuracy | The CI temporary-rendering behavior and repository-read-only boundary are now aligned across requirements and architecture. |
+| Missing requirements | Source scope/output path and public API boundaries need decisions (DR-02–DR-03). The docstring-completeness finding is resolved (DR-01). |
+| Architecture complexity | Appropriate. Responsibilities are separated logically without requiring one module per component, a service, or a database. |
+| Security risks | AST parsing avoids source execution; CI is read-only. Define symlink boundaries and Markdown rendering behavior (DR-02, DR-05). |
+| Performance issues | Full scan and render are reasonable for the expected capstone scope. No target is stated; measure before optimizing (DR-08). |
+| Scalability concerns | Same full-scan trade-off; no evidence currently justifies incremental processing. Revisit based on measured repository growth (DR-08). |
+| Error handling | Parse, completeness, comparison, and filesystem failures are expected to fail with diagnostics. Atomic preservation of local output needs specification (DR-04). |
+| Testability | Component separation and the pytest strategy are strong. The FR-3 docstring contract is now testable; API-scope boundaries still need examples (DR-03). |
+| Maintainability | Standard-library parsing and a small CLI are suitable. Shared source/output configuration will reduce local/CI drift (DR-02). |
+| GitHub Actions reliability | Tests, linting, temporary generation, and comparison are covered. Version management and platform coverage are recommendations (DR-06, DR-07). |
+| Documentation accuracy | The architecture describes the proposed scanner, AST parser, generator, validator, GitHub Actions, pytest, and temporary comparison flow. Its traceability table maps AC-1 through AC-11. |
 
-## Check against example findings
+## Acceptance-criteria coverage review
 
-The examples supplied for this review were checked against the requirements
-and architecture. They are mostly already specified controls, rather than new
-gaps:
+The architecture's traceability table associates all acceptance criteria with
+components or processes:
 
-| Example finding | Review result |
+| Criteria | Mapped component/process |
 | --- | --- |
-| Missing docstrings — fail validation for public functions | Covered by FR-5 and the Documentation Validator's approved project contract; implementation tests remain to be added. |
-| Syntax errors — report parser failures clearly | Covered by FR-8 and the error-handling design, which requires the file and location when available. |
-| Non-deterministic output — stable ordering and formatting | Covered by NFR-1, the deterministic generator, and renderer tests. |
-| Excessive directory scanning — exclude virtual environments | Virtual environments, tests, caches, and build output are excluded. Exact patterns and symlink handling remain open (DR-06). |
-| Missing test coverage — parser and generator tests | Unit and integration coverage for the parser and generator is planned. This document-only review does not verify that those tests exist or pass. |
+| AC-1 | Source Scanner |
+| AC-2 | AST Extractor |
+| AC-3 | Source Scanner and Completeness Validator |
+| AC-4 | Completeness Validator |
+| AC-5 | Markdown Renderer |
+| AC-6 | Source Scanner and Markdown Renderer |
+| AC-7 | Freshness Checker |
+| AC-8 | CLI and Markdown Renderer |
+| AC-9 | GitHub Actions and check mode |
+| AC-10 | AST Extractor, Validator, and CLI |
+| AC-11 | pytest suite |
 
-## Accepted residual risk
+This is complete as a component/process mapping. AC-1 still depends on
+resolving the source-scope and exclusion decisions described in DR-02 before
+its behavior can be tested against a single definitive policy. AC-4 now has a
+testable docstring contract in FR-3.
 
-The requirements explicitly exclude body-only code changes from documentation
-drift detection. A function's behavior can therefore change while its extracted
-metadata and docstring remain identical. This is a deliberate scope boundary,
-not an architecture defect; code review should remain responsible for keeping
-behavioral documentation accurate.
+## Review of supplied example findings
 
-## Approval gate
+| Example finding | Assessment | Disposition |
+| --- | --- | --- |
+| Missing docstrings — fail validation for public functions (High) | Requirements FR-3 and AC-4 require public-function docstring validation, and the Completeness Validator is assigned that responsibility. | Covered by the approved FR-3 contract and validator tests; DR-01 is resolved. |
+| Syntax errors — report parser failures clearly (High) | Architecture error handling requires the affected file and line when available, a nonzero result, and no silent omission. | Covered by the design and AC-10; implementation behavior is not verified by this document review. |
+| Non-deterministic output — stable ordering and formatting (High) | Requirements NFR-1 and AC-6 require byte-identical output for unchanged inputs; the scanner and renderer are assigned stable ordering and deterministic formatting. | Covered by the design; renderer and integration tests are planned, not verified here. |
+| Excessive directory scanning — exclude virtual environments (Medium) | Requirements AC-1 and the Source Scanner require virtual-environment and other configured non-source exclusions. The exact source scope and exclusion list remain open. | Partially covered; resolve DR-02 and test the agreed exclusions. |
+| Missing test coverage — add parser and generator tests (Medium) | The architecture plans AST extraction, renderer, completeness, freshness, and end-to-end pytest coverage. | Covered in the test strategy; actual test files and results are outside this architecture review. |
 
-| Finding | Resolution status |
+## Resolution status and remaining recommendations
+
+The user-approved High-severity correction is reflected in `requirements.md`
+and `architecture.md`. No Critical findings were present. The architecture
+was otherwise left unchanged; the Medium and Low recommendations below remain
+open for separate approval or implementation planning.
+
+| Finding | Recommended disposition |
 | --- | --- |
-| DR-01 — Docstring completeness | **Resolved:** `requirements.md` and `architecture.md` define exact headings and entries: first non-empty summary paragraph, one single-line named parameter entry for each declared parameter, and a non-empty return description with exact text for `None`. Unit tests are planned against these rules. |
-| DR-02 — CI generation behavior | **Resolved:** CI may render expected Markdown to a managed temporary location for comparison, but must not alter the working tree, commit, or push generated documentation. |
-| DR-03 through DR-09 | **Open/deferred:** Medium and Low findings were not included in the approved High-severity correction scope and remain recommendations. |
-
-No source code was changed. The Medium and Low recommendations remain unapplied.
+| DR-01 — Docstring completeness | **Resolved:** FR-3/AC-4 and the architecture define the validator contract and tests. |
+| DR-02 — Source scope, destination, and symlinks | Resolve before implementation. |
+| DR-03 — Public API boundaries | Confirm before implementation. |
+| DR-04 — Failure-safe generation | Approve or explicitly defer before relying on local generation. |
+| DR-05 — Markdown rendering policy | Define and test before release. |
+| DR-06 — CI version policy | Follow repository conventions; formalize if none exist. |
+| DR-07 — Cross-platform verification | Confirm supported platforms and validation coverage. |
+| DR-08 — Performance targets | Defer optimization until measurements justify it. |
