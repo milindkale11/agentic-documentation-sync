@@ -17,9 +17,9 @@ temporary-output check correctly avoids CI writes and automatic commits.
 
 No Critical findings were identified. The High finding about docstring
 completeness is resolved by an approved, testable project contract now recorded
-in requirements and architecture. The output path, scanner scope, and exact
-public API boundary remain to be resolved before implementation. Other
-recommendations concern safe output handling and CI/platform reliability.
+in requirements and architecture. The output path, scanner scope, symlinks,
+public API boundary, atomic local writes, Markdown rendering, CI versioning,
+and platform coverage are now resolved for the implementation.
 
 ### Priority definitions
 
@@ -55,6 +55,7 @@ recommendations concern safe output handling and CI/platform reliability.
 
 - **Classification:** Medium
 - **Priority:** P1
+- **Status:** Resolved for implementation.
 - **Description:** The requirements leave the generated Markdown path and
   source-directory exclusions to configuration or repository convention.
   “In-scope” source is not otherwise defined. The architecture also does not
@@ -66,11 +67,14 @@ recommendations concern safe output handling and CI/platform reliability.
 - **Recommended correction:** Specify the source root, generated file path,
   exclusion defaults, and symlink policy. Use the same settings in local and
   CI modes, and ensure resolved source paths remain within the repository.
+- **Resolution:** Implementation uses repository-root discovery, `docs/API.md`
+  as the destination, the existing exclusion set, and skips symlinks.
 
 ### DR-03 — Public API boundaries are ambiguous
 
 - **Classification:** Medium
 - **Priority:** P1
+- **Status:** Resolved for implementation.
 - **Description:** The requirements distinguish public and private functions
   by Python naming conventions, but do not say whether class methods, nested
   functions, asynchronous functions, or special methods are part of the API.
@@ -80,11 +84,14 @@ recommendations concern safe output handling and CI/platform reliability.
 - **Recommended correction:** Define the supported definition types and
   visibility rule. Include representative examples in requirements and
   extraction tests.
+- **Resolution:** Public module-level functions and public methods on public
+  classes are in scope. Private and nested definitions are excluded.
 
 ### DR-04 — Failure-safe local generation is not specified
 
 - **Classification:** Medium
 - **Priority:** P2
+- **Status:** Resolved for implementation.
 - **Description:** The architecture writes generated output to the configured
   destination after validation, but does not state whether an existing
   document is preserved if the write is interrupted or fails.
@@ -94,11 +101,15 @@ recommendations concern safe output handling and CI/platform reliability.
   destination. Write to a temporary file in the destination directory and
   atomically replace the old file only after the complete write succeeds.
   Test that failure preserves the previous document.
+- **Resolution:** Generation validates first, writes a same-directory
+  temporary file, and uses `os.replace`; a replace failure preserves the old
+  output and removes the temporary file.
 
 ### DR-05 — Markdown rendering rules for source docstrings are vague
 
 - **Classification:** Medium
 - **Priority:** P2
+- **Status:** Resolved for implementation.
 - **Description:** The architecture treats docstrings as untrusted Markdown
   content, but does not define handling for raw HTML, headings, code fences,
   or other structural Markdown.
@@ -108,11 +119,15 @@ recommendations concern safe output handling and CI/platform reliability.
 - **Recommended correction:** Define a deterministic rendering or escaping
   policy for docstring content and test delimiter-heavy and raw-HTML examples.
   Keep the solution within the existing dependency constraints where possible.
+- **Resolution:** Docstrings preserve ordinary Markdown formatting while
+  escaping raw HTML with `html.escape(..., quote=False)`. The renderer tests
+  this policy.
 
 ### DR-06 — CI tool and action version policy is not stated
 
 - **Classification:** Low
 - **Priority:** P3
+- **Status:** Resolved for implementation.
 - **Description:** GitHub Actions, pytest, and Ruff are included, but the
   architecture does not specify how action or tool versions are pinned or
   updated.
@@ -121,11 +136,14 @@ recommendations concern safe output handling and CI/platform reliability.
 - **Recommended correction:** Follow an explicit repository policy for action
   pinning and test/lint dependency versions. Update versions deliberately and
   retain read-only workflow permissions.
+- **Resolution:** GitHub Actions are pinned to reviewed SHAs, and pytest/Ruff
+  versions are constrained in `requirements-dev.txt`.
 
 ### DR-07 — Cross-platform verification is not explicit
 
 - **Classification:** Low
 - **Priority:** P3
+- **Status:** Resolved for implementation.
 - **Description:** NFR-4 requires cross-platform behavior, and the architecture
   uses `pathlib` and temporary files, but the test strategy does not identify
   which platforms must be exercised in CI.
@@ -134,6 +152,8 @@ recommendations concern safe output handling and CI/platform reliability.
 - **Recommended correction:** Name the supported local/CI platforms and run
   at least the relevant unit and integration tests on each, or document why
   one platform is the only supported environment.
+- **Resolution:** Windows is the documented local-development platform and
+  Ubuntu is the CI platform. No Windows CI matrix is added for this capstone.
 
 ### DR-08 — Performance and growth limits are not defined
 
@@ -206,10 +226,10 @@ open for separate approval or implementation planning.
 | Finding | Recommended disposition |
 | --- | --- |
 | DR-01 — Docstring completeness | **Resolved:** FR-3/AC-4 and the architecture define the validator contract and tests. |
-| DR-02 — Source scope, destination, and symlinks | Resolve before implementation. |
-| DR-03 — Public API boundaries | Confirm before implementation. |
-| DR-04 — Failure-safe generation | Approve or explicitly defer before relying on local generation. |
-| DR-05 — Markdown rendering policy | Define and test before release. |
-| DR-06 — CI version policy | Follow repository conventions; formalize if none exist. |
-| DR-07 — Cross-platform verification | Confirm supported platforms and validation coverage. |
+| DR-02 — Source scope, destination, and symlinks | **Resolved:** repository-root discovery, `docs/API.md`, exclusions, and symlink skips. |
+| DR-03 — Public API boundaries | **Resolved:** public module functions and public class methods; private/nested definitions excluded. |
+| DR-04 — Failure-safe generation | **Resolved:** same-directory temporary file plus `os.replace`, with failure cleanup. |
+| DR-05 — Markdown rendering policy | **Resolved:** preserve Markdown, escape raw HTML. |
+| DR-06 — CI version policy | **Resolved:** pinned action SHAs and constrained pytest/Ruff versions. |
+| DR-07 — Cross-platform verification | **Resolved:** Windows local and Ubuntu CI; no Windows CI matrix. |
 | DR-08 — Performance targets | Defer optimization until measurements justify it. |

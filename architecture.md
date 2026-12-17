@@ -20,10 +20,11 @@ require a separate module or package for every component. A small CLI can
 orchestrate source discovery, AST extraction, validation, rendering, and
 comparison.
 
-The generated-file path and source exclusions remain open in
-[requirements.md](./requirements.md). The implementation should use
-established repository conventions or resolve those decisions before
-implementation rather than hard-coding undocumented paths or scan rules.
+The generated-file path is `docs/API.md`. Source scanning starts at the
+repository root, excludes tests, virtual environments, cache/build output, and
+configured standard exclusions, and skips symlinked files and directories.
+Public module-level functions and public methods on public classes are in
+scope; private and nested definitions are excluded.
 
 ## 2–3. Key components and responsibilities
 
@@ -131,6 +132,8 @@ independent completeness findings in one run to make correction efficient.
 
 - Parse source with `ast`; do not import, execute, or evaluate repository code.
 - Restrict discovery to the repository root and configured source scope.
+- Skip symlinks rather than following files or directories outside the source
+  boundary.
 - Exclude virtual environments and other configured non-source directories to
   avoid scanning unrelated or generated files.
 - Treat docstrings as untrusted text. Render them as Markdown content without
@@ -146,7 +149,8 @@ independent completeness findings in one run to make correction efficient.
 
 Configure GitHub Actions to run the workflow for repository changes, including
 pull requests and pushes according to the repository's branch policy. The job
-should:
+pins reviewed action commit SHAs and installs the constrained versions from
+`requirements-dev.txt`. The job should:
 
 1. Check out the repository.
 2. Set up the Python version supported by the project.

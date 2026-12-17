@@ -16,6 +16,12 @@ documentation.
 
 - Python is the only supported source language for the first version.
 - Generated API documentation uses Markdown.
+- The committed output destination is `docs/API.md`.
+- Source scanning starts at the repository root and excludes tests, virtual
+  environments, cache/build output, and the configured standard exclusions.
+- Symlinked files and directories are skipped.
+- Public module-level functions and public methods on public classes are the
+  public API. Private and nested definitions are excluded.
 - Developers can generate documentation locally.
 - CI validates whether committed documentation matches freshly generated
   documentation; CI does not automatically commit or modify generated files.
@@ -40,7 +46,21 @@ parameters, return type annotation when present, and docstring.
 ### FR-3: Validate public function docstrings
 
 The system shall report public functions that do not have a complete
-docstring. Private functions may be excluded from this validation.
+docstring. A complete docstring shall follow the project contract:
+
+- The first non-empty paragraph is a non-empty summary.
+- If the function has parameters, a case-sensitive `Parameters:` heading is
+  followed by one `name: description` entry for each declared parameter, in
+  signature order. Each description is non-empty. Entries include `self` and
+  `cls`; for `*args` and `**kwargs`, use the parameter name without the
+  prefix.
+- A case-sensitive `Returns:` heading is followed by a non-empty description.
+  For a function annotated as returning `None`, the description is exactly
+  `No value is returned.`
+- When both headings are present, `Parameters:` precedes `Returns:`.
+
+Private functions may be excluded from this validation. The contract does not
+require inferring absent return annotations.
 
 ### FR-4: Generate Markdown documentation
 
@@ -125,8 +145,12 @@ validator exclude it from the public API documentation requirements.
 ### AC-4: Validate public docstrings
 
 Given a public function with a missing or incomplete docstring, validation
-fails and identifies the function and missing documentation. Given public
-functions with complete docstrings, this validation passes.
+fails and identifies the function and the missing contract element. In
+particular, validation fails for an empty summary, a missing parameter entry,
+an empty parameter description, parameter entries out of signature order, a
+missing or empty `Returns:` section, or headings in the wrong order. Given
+public functions with docstrings that satisfy the contract in FR-3, validation
+passes. Private functions are excluded.
 
 ### AC-5: Generate Markdown API documentation
 
@@ -191,8 +215,5 @@ generation and freshness-check flow.
   automatic documentation commits are out of scope.
 
 ## Open questions
-
-- The precise docstring format and the definition of a “complete” docstring
-  need to follow the project’s agreed convention.
-- The exact documentation output path and source-directory exclusions must be
-  set by project configuration or established repository conventions.
+None. The implementation decisions for output, source scope, and public API
+boundary are recorded above.
