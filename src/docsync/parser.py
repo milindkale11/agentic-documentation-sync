@@ -131,7 +131,17 @@ def parse_source(
     root: Path | None = None,
     module: str | None = None,
 ) -> tuple[FunctionMetadata, ...]:
-    """Parse Python source and return public function metadata."""
+    """Parse Python source and return public function metadata.
+
+    Parameters:
+        source: Python source text to parse.
+        filename: Display path used in diagnostics and module-name inference.
+        root: Optional source root used to infer a relative module name.
+        module: Optional explicit module name overriding inferred naming.
+
+    Returns:
+        Metadata records for public functions and methods.
+    """
 
     display_name = str(filename)
     try:
@@ -167,7 +177,15 @@ def parse_source(
 def parse_file(
     path: str | Path, *, root: Path | None = None
 ) -> tuple[FunctionMetadata, ...]:
-    """Read and parse one Python source file."""
+    """Read and parse one Python source file.
+
+    Parameters:
+        path: Python source file to read.
+        root: Optional source root used to infer a relative module name.
+
+    Returns:
+        Metadata records for public functions and methods in the file.
+    """
 
     source_path = Path(path)
     try:
@@ -185,6 +203,14 @@ def parse_python_file(
     *,
     root: Path | None = None,
 ) -> tuple[FunctionMetadata, ...]:
-    """Alias for parse_file."""
+    """Read and parse one Python source file.
+
+    Parameters:
+        path: Python source file to read.
+        root: Optional source root used to infer a relative module name.
+
+    Returns:
+        Metadata records for public functions and methods in the file.
+    """
 
     return parse_file(path, root=root)

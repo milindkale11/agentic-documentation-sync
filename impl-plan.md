@@ -249,9 +249,8 @@ design-review status if a decision changes scope.
 ### T09 — Implement read-only documentation check mode
 
 1. **Task ID:** T09
-2. **Task description:** Generate expected Markdown in a managed temporary
-   location and compare it with committed documentation without modifying the
-   repository.
+2. **Task description:** Generate expected Markdown in memory and compare it
+   with committed documentation without modifying the repository.
 3. **Priority:** P1.
 4. **Dependencies:** T08.
 5. **Expected files:** `docsync.py`; `tests/test_docsync.py`.
@@ -260,9 +259,9 @@ design-review status if a decision changes scope.
    - Missing or stale output fails with a clear path and regeneration
      instruction.
    - Parse and completeness failures propagate as failures.
-   - Temporary output is cleaned up and the checkout remains unchanged.
+   - The checkout remains unchanged during check mode.
 7. **Testing requirements:** Tests for match, drift, missing file, validation
-   errors, temporary-file cleanup, nonzero exits, and repository immutability.
+   errors, nonzero exits, and repository immutability.
 8. **Estimated effort:** 3–5 hours.
 9. **Blockers:** T08 generate pipeline and the output path selected in T01.
 

@@ -29,12 +29,21 @@ def _description(function: FunctionMetadata) -> str:
     if not function.docstring or not function.docstring.strip():
         return "No description provided."
 
-    summary = function.docstring.strip().split("\n\n", 1)[0].strip()
-    return html.escape(summary, quote=False) or "No description provided."
+    return "\n".join(
+        f"> {html.escape(line, quote=False)}" if line else ">"
+        for line in function.docstring.strip().splitlines()
+    )
 
 
 def generate_markdown(functions: Iterable[FunctionMetadata]) -> str:
-    """Generate deterministic Markdown for public API metadata."""
+    """Generate deterministic Markdown for public API metadata.
+
+    Parameters:
+        functions: Public API metadata to render.
+
+    Returns:
+        The generated Markdown document.
+    """
 
     ordered = sorted(
         functions,
@@ -98,7 +107,14 @@ def generate_markdown(functions: Iterable[FunctionMetadata]) -> str:
 
 
 def generate_documentation(functions: Iterable[FunctionMetadata]) -> str:
-    """Compatibility alias for generating Markdown documentation."""
+    """Generate Markdown documentation from public API metadata.
+
+    Parameters:
+        functions: Public API metadata to render.
+
+    Returns:
+        The generated Markdown document.
+    """
 
     return generate_markdown(functions)
 
@@ -107,7 +123,15 @@ def write_documentation(
     functions: Iterable[FunctionMetadata],
     output_path: str | Path,
 ) -> Path:
-    """Generate Markdown and write it to a UTF-8 file."""
+    """Generate Markdown and write it to a UTF-8 file.
+
+    Parameters:
+        functions: Public API metadata to render.
+        output_path: Destination path for the generated Markdown.
+
+    Returns:
+        The path written.
+    """
 
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)

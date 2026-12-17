@@ -13,7 +13,7 @@ accuracy. It does not assess or change implementation code.
 The proposed architecture is simple and suitable for a capstone. Its scanner,
 AST extractor, Markdown renderer, validator, CLI, pytest suite, and GitHub
 Actions flow cover the stated requirements and acceptance criteria. The
-temporary-output check correctly avoids CI writes and automatic commits.
+read-only check avoids CI writes and automatic commits.
 
 No Critical findings were identified. The High finding about docstring
 completeness is resolved by an approved, testable project contract now recorded
@@ -137,7 +137,8 @@ and platform coverage are now resolved for the implementation.
   pinning and test/lint dependency versions. Update versions deliberately and
   retain read-only workflow permissions.
 - **Resolution:** GitHub Actions are pinned to reviewed SHAs, and pytest/Ruff
-  versions are constrained in `requirements-dev.txt`.
+  versions are constrained in the `dev` optional dependency group in
+  `pyproject.toml`.
 
 ### DR-07 — Cross-platform verification is not explicit
 
@@ -179,8 +180,8 @@ and platform coverage are now resolved for the implementation.
 | Error handling | Parse, completeness, comparison, and filesystem failures are expected to fail with diagnostics. Atomic preservation of local output needs specification (DR-04). |
 | Testability | Component separation and the pytest strategy are strong. The FR-3 docstring contract is now testable; API-scope boundaries still need examples (DR-03). |
 | Maintainability | Standard-library parsing and a small CLI are suitable. Shared source/output configuration will reduce local/CI drift (DR-02). |
-| GitHub Actions reliability | Tests, linting, temporary generation, and comparison are covered. Version management and platform coverage are recommendations (DR-06, DR-07). |
-| Documentation accuracy | The architecture describes the proposed scanner, AST parser, generator, validator, GitHub Actions, pytest, and temporary comparison flow. Its traceability table maps AC-1 through AC-11. |
+| GitHub Actions reliability | Tests, linting, in-memory generation, and comparison are covered. Version management and platform coverage are recommendations (DR-06, DR-07). |
+| Documentation accuracy | The architecture describes the proposed scanner, AST parser, generator, validator, GitHub Actions, pytest, and in-memory comparison flow. Its traceability table maps AC-1 through AC-11. |
 
 ## Acceptance-criteria coverage review
 

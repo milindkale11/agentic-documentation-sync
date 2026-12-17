@@ -5,7 +5,7 @@ from docsync.generator import (
     generate_markdown,
     write_documentation,
 )
-from docsync.parser import parse_file
+from docsync.parser import parse_file, parse_source
 
 
 def test_generate_markdown_for_sample_api() -> None:
@@ -22,12 +22,31 @@ def test_generate_markdown_for_sample_api() -> None:
     assert "- `b` (`positional_or_keyword`): `int`" in markdown
     assert "`int`" in markdown
     assert "Add two integers." in markdown
+    assert "First integer." in markdown
+    assert "Their sum." in markdown
     assert "## multiply" in markdown
     assert "multiply(a: int, b: int) -> int" in markdown
     assert "Multiply two integers." in markdown
     assert "## subtract" in markdown
     assert "subtract(a: int, b: int) -> int" in markdown
     assert "Return the difference between two integers." in markdown
+
+
+def test_generate_markdown_escapes_html_in_full_docstring() -> None:
+    functions = parse_source(
+        '''def example() -> str:
+    """Describe the example.
+
+    Returns:
+        <script>alert("unsafe")</script>
+    """
+    return "example"
+'''
+    )
+
+    markdown = generate_markdown(functions)
+
+    assert '&lt;script&gt;alert("unsafe")&lt;/script&gt;' in markdown
 
 
 def test_generate_markdown_sorts_functions_consistently() -> None:

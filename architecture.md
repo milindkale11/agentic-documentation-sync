@@ -11,9 +11,9 @@ The tool has two modes:
 
 - **Generate:** Developers generate or update the committed Markdown
   documentation locally.
-- **Check:** Developers and GitHub Actions generate expected Markdown in a
-  temporary location and compare it with the committed documentation. Check
-  mode does not modify repository files.
+- **Check:** Developers and GitHub Actions generate expected Markdown in
+  memory and compare it with the committed documentation. Check mode does not
+  modify repository files.
 
 Implementation responsibilities are separated for testability but do not
 require a separate module or package for every component. A small CLI can
@@ -68,8 +68,8 @@ are extracted when present; missing annotations are not inferred.
   annotations, and docstrings without executing source code.
 - **`pathlib`:** Provides cross-platform path handling for local use and CI.
 - **Markdown:** The required human-readable API documentation format.
-- **`tempfile`:** Supports isolated check-mode output without writing generated
-  content into the repository.
+- **`tempfile`:** Supports atomic local writes without leaving partial
+  generated documentation.
 - **pytest:** Provides fast unit tests and integration tests using temporary
   source trees and documentation files.
 - **GitHub Actions:** Automatically runs tests and documentation validation on
@@ -103,11 +103,11 @@ Markdown.
 2. The workflow runs Ruff and pytest.
 3. The documentation check repeats discovery, extraction, completeness
    validation, and rendering.
-4. The check writes generated output to a managed temporary location and
-   compares it with the committed Markdown.
+4. The check compares the generated Markdown in memory with the committed
+   documentation.
 5. A match passes. Missing, incomplete, or outdated documentation produces a
    clear diagnostic and a nonzero exit status.
-6. Temporary output is removed. CI does not modify or commit generated files.
+6. CI does not modify or commit generated files.
 
 ## 6. Error handling
 
@@ -121,8 +121,8 @@ Markdown.
   command.
 - **Filesystem errors:** Report the affected path and operation, and exit
   unsuccessfully.
-- **Temporary output errors:** Report failure to create, read, compare, or
-  clean up temporary output. Do not treat a failed comparison as success.
+- **Comparison errors:** Report failures to read or compare the committed
+  documentation. Do not treat a failed comparison as success.
 
 Handle expected I/O and parsing errors explicitly. Avoid broad exception
 handling and success-shaped fallbacks. Where possible, collect multiple
@@ -138,8 +138,8 @@ independent completeness findings in one run to make correction efficient.
   avoid scanning unrelated or generated files.
 - Treat docstrings as untrusted text. Render them as Markdown content without
   executing embedded HTML or commands.
-- In check mode, write only to a system-managed temporary location and do not
-  modify the checkout.
+- In check mode, render expected Markdown in memory and do not modify the
+  checkout.
 - The workflow requires no repository write token, secrets, or external
   service access for documentation validation.
 - Give the workflow least privilege, using read-only repository access unless
@@ -149,8 +149,8 @@ independent completeness findings in one run to make correction efficient.
 
 Configure GitHub Actions to run the workflow for repository changes, including
 pull requests and pushes according to the repository's branch policy. The job
-pins reviewed action commit SHAs and installs the constrained versions from
-`requirements-dev.txt`. The job should:
+pins reviewed action commit SHAs and installs the project with its `dev`
+optional dependency group from `pyproject.toml`. The job should:
 
 1. Check out the repository.
 2. Set up the Python version supported by the project.
@@ -216,7 +216,6 @@ flowchart LR
     Renderer[Markdown Renderer]
     Checker[Freshness Checker]
     Committed[(Committed Markdown)]
-    Temp[(Temporary Markdown)]
     CLI[CLI and Orchestrator]
     Actions[GitHub Actions]
     Tests[pytest]
@@ -228,8 +227,7 @@ flowchart LR
     Extractor -->|API records| Completeness
     Completeness -->|valid records| Renderer
     Renderer -->|generate mode| Committed
-    Renderer -->|check mode| Temp
-    Temp --> Checker
+    Renderer -->|check mode| Checker
     Committed --> Checker
     Checker -->|diagnostics and status| CLI
     Actions --> Tests
@@ -247,7 +245,6 @@ sequenceDiagram
     participant Validator as Completeness Validator
     participant Renderer as Markdown Renderer
     participant Files as Repository files
-    participant Temp as Temporary location
     participant Actions as GitHub Actions
     participant Tests as pytest
 
@@ -275,10 +272,8 @@ sequenceDiagram
     CLI->>Validator: Validate completeness
     Validator-->>CLI: Return validation result
     CLI->>Renderer: Render expected Markdown
-    Renderer->>Temp: Write temporary output
     CLI->>Files: Read committed Markdown
-    CLI->>Temp: Compare generated and committed content
-    CLI->>Temp: Clean up temporary output
+    CLI->>CLI: Compare generated and committed content
     alt Documentation matches and validation passes
         CLI-->>Actions: Exit successfully
         Actions-->>Developer: Workflow passes

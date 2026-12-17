@@ -33,7 +33,9 @@ python -m ruff check .
 python -m ruff format --check .
 ```
 
-Generate API documentation from Python files in `examples/`:
+Generate API documentation from in-scope Python files under the repository
+root. Tests, virtual environments, and generated/build directories are
+excluded. The generated document is `docs/API.md`:
 
 ```shell
 docsync generate

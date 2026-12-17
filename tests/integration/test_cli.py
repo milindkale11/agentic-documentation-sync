@@ -209,6 +209,36 @@ def test_generate_command_reports_missing_source_directory(
     assert "source directory does not exist" in capsys.readouterr().err
 
 
+def test_generate_command_reports_source_traversal_errors(
+    tmp_path: Path,
+    monkeypatch,
+    capsys,
+) -> None:
+    source_directory = tmp_path / "source"
+    source_directory.mkdir()
+    output_path = tmp_path / "api.md"
+
+    def fail_on_walk(directory, *, followlinks, onerror):
+        onerror(PermissionError("cannot scan source directory"))
+        return iter(())
+
+    monkeypatch.setattr("docsync.cli.os.walk", fail_on_walk)
+
+    exit_code = main(
+        [
+            "generate",
+            "--source",
+            str(source_directory),
+            "--output",
+            str(output_path),
+        ]
+    )
+
+    assert exit_code == 1
+    assert "cannot scan source directory" in capsys.readouterr().err
+    assert not output_path.exists()
+
+
 def test_check_fails_when_public_function_has_no_docstring(
     tmp_path: Path, capsys
 ) -> None:
@@ -274,3 +304,51 @@ def test_multiple_python_files_are_processed_recursively(
     assert "## Module: `package.second`" in generated
     assert "## first" in generated
     assert "## second" in generated
+
+
+def test_default_commands_scan_repository_root_and_write_api_markdown(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    source_directory = tmp_path / "src"
+    source_directory.mkdir()
+    source_path = source_directory / "public_api.py"
+    source = '''def greet(name: str) -> str:
+    """Greet a person.
+
+    Parameters:
+        name: Person to greet.
+
+    Returns:
+        A greeting.
+    """
+    return f"Hello, {name}"
+'''
+    source_path.write_text(source, encoding="utf-8")
+    excluded_tests = tmp_path / "tests"
+    excluded_tests.mkdir()
+    (excluded_tests / "not_api.py").write_text(
+        "def undocumented_test():\n    return None\n",
+        encoding="utf-8",
+    )
+    excluded_virtualenv = tmp_path / ".venv"
+    excluded_virtualenv.mkdir()
+    (excluded_virtualenv / "not_api.py").write_text(
+        "def undocumented_venv():\n    return None\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    generate_exit_code = main(["generate"])
+    documentation_path = tmp_path / "docs" / "API.md"
+    generated = documentation_path.read_text(encoding="utf-8")
+    check_exit_code = main(["check"])
+
+    assert generate_exit_code == 0
+    assert check_exit_code == 0
+    assert "## Module: `src.public_api`" in generated
+    assert "Person to greet." in generated
+    assert "A greeting." in generated
+    assert "undocumented_test" not in generated
+    assert "undocumented_venv" not in generated
+    assert source_path.read_text(encoding="utf-8") == source

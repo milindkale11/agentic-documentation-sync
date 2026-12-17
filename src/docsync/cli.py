@@ -15,8 +15,8 @@ from docsync.validator import (
     validate_project,
 )
 
-DEFAULT_SOURCE = Path("examples")
-DEFAULT_OUTPUT = Path("docs/api.md")
+DEFAULT_SOURCE = Path(".")
+DEFAULT_OUTPUT = Path("docs/API.md")
 EXCLUDED_DIRECTORIES = {
     ".git",
     ".nox",
@@ -81,6 +81,10 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _raise_walk_error(error: OSError) -> None:
+    raise error
+
+
 def _source_files(source_directory: Path) -> list[Path]:
     if not source_directory.exists():
         raise OSError(f"source directory does not exist: {source_directory}")
@@ -91,6 +95,7 @@ def _source_files(source_directory: Path) -> list[Path]:
     for directory, directory_names, file_names in os.walk(
         source_directory,
         followlinks=False,
+        onerror=_raise_walk_error,
     ):
         current = Path(directory)
         directory_names[:] = [
@@ -150,7 +155,14 @@ def _run_check(source_directory: Path, output_path: Path) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the CLI and return a process-compatible status code."""
+    """Run the CLI and return a process-compatible status code.
+
+    Parameters:
+        argv: Optional command-line arguments to parse.
+
+    Returns:
+        The process-compatible exit status.
+    """
 
     parser = _build_parser()
     arguments = parser.parse_args(argv)

@@ -18,13 +18,27 @@ class ValidationResult:
 
     @property
     def is_valid(self) -> bool:
-        """Return whether validation succeeded."""
+        """Report whether validation succeeded.
+
+        Parameters:
+            self: This validation result.
+
+        Returns:
+            Whether the result contains no errors.
+        """
 
         return not self.errors
 
     @property
     def exit_code(self) -> int:
-        """Return a process-compatible status code."""
+        """Return a process-compatible status code.
+
+        Parameters:
+            self: This validation result.
+
+        Returns:
+            Zero for success or one when validation failed.
+        """
 
         return 0 if self.is_valid else 1
 
@@ -134,7 +148,14 @@ def _function_docstring_issues(function: FunctionMetadata) -> list[str]:
 
 
 def validate_functions(functions: Iterable[FunctionMetadata]) -> ValidationResult:
-    """Validate the agreed docstring contract for public function metadata."""
+    """Validate the agreed docstring contract for public function metadata.
+
+    Parameters:
+        functions: Public function metadata to validate.
+
+    Returns:
+        Validation errors, if any.
+    """
 
     errors = tuple(
         issue
@@ -148,7 +169,15 @@ def validate_generated_documentation(
     expected_markdown: str,
     documentation_path: str | Path,
 ) -> ValidationResult:
-    """Compare generated Markdown with the committed documentation file."""
+    """Compare generated Markdown with the committed documentation file.
+
+    Parameters:
+        expected_markdown: Freshly generated Markdown content.
+        documentation_path: Path to the committed Markdown document.
+
+    Returns:
+        Validation errors, if any.
+    """
 
     path = Path(documentation_path)
     try:
@@ -176,7 +205,16 @@ def validate_project(
     *,
     root: str | Path | None = None,
 ) -> ValidationResult:
-    """Parse sources, validate docstrings, and compare generated Markdown."""
+    """Parse sources, validate docstrings, and compare generated Markdown.
+
+    Parameters:
+        source_files: Python source files to process.
+        documentation_path: Path to the committed Markdown document.
+        root: Optional source root for relative module names.
+
+    Returns:
+        Validation errors, if any.
+    """
 
     root_path = Path(root) if root is not None else None
     functions: list[FunctionMetadata] = []
@@ -205,6 +243,15 @@ def validate_documentation(
     *,
     root: str | Path | None = None,
 ) -> ValidationResult:
-    """Public convenience alias for validate_project."""
+    """Parse sources, validate docstrings, and compare generated Markdown.
+
+    Parameters:
+        source_files: Python source files to process.
+        documentation_path: Path to the committed Markdown document.
+        root: Optional source root for relative module names.
+
+    Returns:
+        Validation errors, if any.
+    """
 
     return validate_project(source_files, documentation_path, root=root)
