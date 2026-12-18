@@ -17,3 +17,5 @@
 - Added a GitHub Actions workflow for Python 3.11 that runs Ruff lint and
   format checks, pytest with coverage, and documentation synchronization
   validation on pushes and pull requests targeting `main`.
+- Added a VS Code agent plugin manifest and a repository-specific
+  Documentation Sync agent profile.

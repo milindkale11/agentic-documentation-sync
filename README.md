@@ -47,6 +47,13 @@ Check that committed documentation is current without modifying files:
 docsync check
 ```
 
+## VS Code agent plugin
+
+This repository includes a Copilot agent plugin with a Documentation Sync
+agent. To install it in VS Code, enable `chat.plugins.enabled`, open **Chat:
+Open Customizations**, choose **Plugins**, and add this repository from its Git
+URL. Then select **Documentation Sync** in the agent picker.
+
 Override the source directory or output file when needed:
 
 ```shell
