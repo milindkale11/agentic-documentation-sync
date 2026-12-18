@@ -19,3 +19,7 @@
   validation on pushes and pull requests targeting `main`.
 - Added a VS Code agent plugin manifest and a repository-specific
   Documentation Sync agent profile.
+- Added an SDLC Orchestrator custom agent and an SDLC review skill for
+  requirements, implementation, verification, and pull-request workflows.
+- Added reusable repository project instructions for Python, testing,
+  documentation, security, and Git approval rules.
