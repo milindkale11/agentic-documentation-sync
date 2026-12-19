@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "automated-documentation-sync",
+  "version": "0.1.0",
+  "description": "Copilot agent for keeping Python API documentation synchronized with source.",
+  "author": {
+    "name": "milindkale11"
+  },
+  "repository": "https://github.com/milindkale11/agentic-documentation-sync",
+  "keywords": [
+    "python",
+    "documentation",
+    "api",
+    "synchronization"
+  ]
+}
